@@ -4,8 +4,17 @@
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "kasir-bakso",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-sqlite"
+    ],
+    "router": {
+      "root": "app"
+    },
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
