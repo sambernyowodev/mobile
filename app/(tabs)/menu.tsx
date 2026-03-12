@@ -1,27 +1,43 @@
-import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Colors } from '../../constants/Colors';
-
-// Dummy data
-const MENU_ITEMS = [
-  { id: 1, nama: 'Bakso Biasa', harga: 15000, kategori: 'Bakso', aktif: true },
-  { id: 2, nama: 'Bakso Urat', harga: 20000, kategori: 'Bakso', aktif: true },
-  { id: 3, nama: 'Bakso Telur', harga: 18000, kategori: 'Bakso', aktif: true },
-  { id: 5, nama: 'Es Teh', harga: 5000, kategori: 'Minuman', aktif: true },
-  { id: 6, nama: 'Teh Hangat', harga: 4000, kategori: 'Minuman', aktif: true },
-];
+import { useMenu } from '../../hooks/useMenu';
+import MenuListItem from '../../components/menu/MenuListItem';
+import MenuFormModal from '../../components/menu/MenuFormModal';
 
 export default function MenuScreen() {
+  const { menus, loading, upsertMenu, toggleMenuAktif } = useMenu();
   const [search, setSearch] = useState('');
+  const [modalVisible, setModalVisible] = useState(false);
+  const [selectedMenu, setSelectedMenu] = useState<any>(null);
   
-  // Group by category
-  const groupedMenu = MENU_ITEMS.reduce((acc, item) => {
-    if (!acc[item.kategori]) acc[item.kategori] = [];
-    acc[item.kategori].push(item);
-    return acc;
-  }, {} as Record<string, typeof MENU_ITEMS>);
+  // Filter and Group by category
+  const filteredMenus = useMemo(() => {
+    return menus.filter(item => 
+      item.nama.toLowerCase().includes(search.toLowerCase()) ||
+      item.kategori.toLowerCase().includes(search.toLowerCase())
+    );
+  }, [menus, search]);
+
+  const groupedMenu = useMemo(() => {
+    return filteredMenus.reduce((acc, item) => {
+      if (!acc[item.kategori]) acc[item.kategori] = [];
+      acc[item.kategori].push(item);
+      return acc;
+    }, {} as Record<string, typeof menus>);
+  }, [filteredMenus]);
+
+  const handleAdd = () => {
+    setSelectedMenu(null);
+    setModalVisible(true);
+  };
+
+  const handleEdit = (item: any) => {
+    setSelectedMenu(item);
+    setModalVisible(true);
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.surface }}>
@@ -29,7 +45,10 @@ export default function MenuScreen() {
         {/* Header */}
         <View className="bg-white p-4 border-b border-slate-100 flex-row items-center justify-between">
           <Text className="text-xl font-bold text-slate-900" style={{ fontFamily: 'Inter_700Bold' }}>Daftar Menu</Text>
-          <TouchableOpacity className="flex-row items-center gap-1 bg-primary/10 px-3 py-1.5 rounded-full">
+          <TouchableOpacity 
+            onPress={handleAdd}
+            className="flex-row items-center gap-1 bg-primary/10 px-3 py-1.5 rounded-full"
+          >
             <MaterialIcons name="add" size={18} color={Colors.primary} />
             <Text className="text-primary font-bold text-sm" style={{ fontFamily: 'Inter_600SemiBold' }}>Tambah</Text>
           </TouchableOpacity>
@@ -46,46 +65,58 @@ export default function MenuScreen() {
               value={search}
               onChangeText={setSearch}
             />
+            {search.length > 0 && (
+              <TouchableOpacity onPress={() => setSearch('')}>
+                <MaterialIcons name="cancel" size={20} color={Colors.textSecondary} />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
         {/* Menu List */}
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
-          {Object.entries(groupedMenu).map(([kategori, items]) => (
-            <View key={kategori} className="mb-6">
-              <Text className="text-slate-500 font-bold mb-3 uppercase tracking-wider text-xs" style={{ fontFamily: 'Inter_700Bold' }}>
-                {kategori}
-              </Text>
-              <View className="bg-white rounded-2xl overflow-hidden border border-slate-100 shadow-sm">
-                {items.map((item, index) => (
-                  <View 
-                    key={item.id} 
-                    className={`flex-row items-center justify-between p-4 ${index !== items.length - 1 ? 'border-b border-slate-100' : ''}`}
-                  >
-                    <View className="flex-row items-center gap-3">
-                      <View className="h-10 w-10 bg-primary/10 rounded-lg items-center justify-center">
-                        <MaterialIcons name={item.kategori === 'Minuman' ? 'local-drink' : 'fastfood'} size={20} color={Colors.primary} />
-                      </View>
-                      <View>
-                        <Text className="text-slate-900 font-bold text-base" style={{ fontFamily: 'Inter_700Bold' }}>{item.nama}</Text>
-                        <Text className="text-primary font-bold text-sm" style={{ fontFamily: 'Inter_600SemiBold' }}>Rp {item.harga.toLocaleString('id-ID')}</Text>
-                      </View>
-                    </View>
-                    <View className="flex-row items-center gap-2">
-                      <View className="bg-emerald-100 px-2 py-1 rounded">
-                         <Text className="text-emerald-700 text-[10px] uppercase font-bold" style={{ fontFamily: 'Inter_700Bold' }}>Aktif</Text>
-                      </View>
-                      <TouchableOpacity className="p-2">
-                         <MaterialIcons name="more-vert" size={20} color={Colors.textSecondary} />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
+        {loading && menus.length === 0 ? (
+          <View className="flex-1 items-center justify-center">
+            <ActivityIndicator size="large" color={Colors.primary} />
+          </View>
+        ) : (
+          <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
+            {Object.keys(groupedMenu).length === 0 ? (
+              <View className="flex-1 items-center justify-center pt-20">
+                <MaterialIcons name="search-off" size={64} color={Colors.textSecondary} style={{ opacity: 0.2 }} />
+                <Text className="text-slate-400 mt-4 text-center font-medium" style={{ fontFamily: 'Inter_500Medium' }}>
+                  Menu tidak ditemukan
+                </Text>
               </View>
-            </View>
-          ))}
-        </ScrollView>
+            ) : (
+              Object.entries(groupedMenu).map(([kategori, items]) => (
+                <View key={kategori} className="mb-6">
+                  <Text className="text-slate-500 font-bold mb-3 uppercase tracking-wider text-xs" style={{ fontFamily: 'Inter_700Bold' }}>
+                    {kategori}
+                  </Text>
+                  <View className="bg-white rounded-2xl overflow-hidden border border-slate-100 shadow-sm">
+                    {items.map((item, index) => (
+                      <MenuListItem 
+                        key={item.id}
+                        item={item}
+                        isLast={index === items.length - 1}
+                        onEdit={handleEdit}
+                        onToggle={toggleMenuAktif}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        )}
       </View>
+
+      <MenuFormModal 
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        initialData={selectedMenu}
+        onSubmit={upsertMenu}
+      />
     </SafeAreaView>
   );
 }
